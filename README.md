@@ -31,6 +31,10 @@ simulated mode (the `/api/mentor` proxy lives in `server.js`, which Vercel does 
 
 Learners can sign in on the login page (`#/login`) or continue as a guest (progress stays in that browser).
 Signed-in progress is saved to the account a moment after every change and loaded on any device.
+Devices stay in step: the app pulls the latest copy on open, when you return to the tab, when you come
+back online, and every 30 seconds. If two devices both made progress (say, the phone was offline), the
+copies are **merged**, so lessons, tests, challenges and XP from both are kept and nothing is overwritten.
+Settings → Start fresh resets the account on every device.
 
 - **Locally** accounts work with no setup: `npm start` stores them in `./.data` (git-ignored).
 - **On Vercel** the same handlers run as functions in `api/` (shared code in `lib/accounts.js`). Turn them on once:

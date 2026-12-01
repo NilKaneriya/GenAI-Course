@@ -186,7 +186,15 @@ async function boot() {
     history.replaceState(null, '', '#/login');
   }
   onHashChange();
-  if (await startSync()) render({ scroll: false });
+  // Progress from another device can arrive at any time (tab refocus, 30s poll). Refresh the page,
+  // except mid-test/boss/coding where a redraw would wipe answers in progress — there, just tell them.
+  await startSync({
+    onChange: () => {
+      updateTopbar();
+      if (/^#\/(test|boss|playground)\//.test(location.hash)) toast('Progress from your other device was synced. It will show when you leave this page.', { iconName: 'rotate', timeout: 5000 });
+      else render({ scroll: false });
+    },
+  });
 }
 
 boot();

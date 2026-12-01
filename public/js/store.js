@@ -39,16 +39,21 @@ function loadRaw() {
 let persistHook = null;
 /** Called after every local save (used for cloud sync when signed in). */
 export const setPersistHook = (fn) => { persistHook = fn; };
-function persist() {
-  state.savedAt = new Date().toISOString();
+/**
+ * Save to localStorage. `touch` marks a real change by the learner (stamps savedAt and lets the
+ * persist hook push it to the account). Loading or replacing state must not count as a change,
+ * or opening the app on one device would make it look newer than real progress made on another.
+ */
+function persist({ touch = true } = {}) {
+  if (touch) state.savedAt = new Date().toISOString();
   try { localStorage.setItem(CONFIG.storageKey, JSON.stringify(state)); } catch (e) { console.warn('Could not save progress', e); }
-  persistHook?.(state);
+  if (touch) persistHook?.(state);
 }
 
 export function init() {
   const raw = loadRaw();
   state = raw && raw.v === 1 ? { ...emptyState(), ...raw } : buildSampleState(emptyState());
-  persist();
+  persist({ touch: false });
   return state;
 }
 
@@ -277,16 +282,24 @@ export function setThreshold(n) {
 export function setRequireBoss(v) { commit((s) => { s.settings.requireBoss = Boolean(v); }); }
 export function setName(name) { commit((s) => { s.profile.name = String(name || 'Learner').slice(0, 40); }); }
 
-export function resetProgress(mode = 'fresh') {
+/**
+ * mode 'fresh' | 'sample'.
+ * restart: true = the learner chose "Start fresh": a new epoch tells other devices to drop the old
+ * progress instead of merging it back. Without it (e.g. clearing this browser on sign-out) the blank
+ * copy simply adopts the account's progress next time.
+ */
+export function resetProgress(mode = 'fresh', { restart = false } = {}) {
   const fresh = emptyState();
   state = mode === 'sample' ? buildSampleState(fresh) : fresh;
-  persist();
+  if (restart) state.epoch = new Date().toISOString();
+  persist({ touch: restart });
   listeners.forEach((fn) => fn(state));
 }
 
-export function importState(obj) {
+/** Replace state with an imported file (a learner action) or, with { fromSync: true }, the account copy. */
+export function importState(obj, { fromSync = false } = {}) {
   if (!obj || obj.v !== 1 || typeof obj.missions !== 'object') throw new Error('This file is not a GenAI Quest progress export.');
   state = { ...emptyState(), ...obj };
-  persist();
+  persist({ touch: !fromSync });
   listeners.forEach((fn) => fn(state));
 }

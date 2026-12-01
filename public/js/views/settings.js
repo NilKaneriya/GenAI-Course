@@ -3,7 +3,7 @@ import * as store from '../store.js';
 import { CONFIG } from '../data/config.js';
 import { detectBackend } from '../mentor.js';
 import * as acc from '../account.js';
-import { signOutAndClear } from '../sync.js';
+import { signOutAndClear, syncNow } from '../sync.js';
 
 function accountCard() {
   const a = acc.getAccount();
@@ -16,7 +16,7 @@ function accountCard() {
     h('p', h('strong', a.name), h('br'), h('span.small.muted', a.email)),
     h('p.small.muted', 'Progress saves to your account automatically a moment after every change, so you can continue on any device.'),
     h('div.hero-actions',
-      h('button.btn.btn-ghost', { onclick: async () => { await acc.pushProgress(store.getState()); toast(acc.getAccount().sync === 'saved' ? 'Progress saved to your account' : 'Could not reach the server — will retry', { iconName: acc.getAccount().sync === 'saved' ? 'check' : 'alert' }); } }, icon('upload', 16), 'Save now'),
+      h('button.btn.btn-ghost', { onclick: async () => { const st = await syncNow(); toast(st === 'saved' ? 'Synced — this device and your account are up to date' : 'Could not reach the server — will retry', { iconName: st === 'saved' ? 'check' : 'alert' }); refresh(); } }, icon('upload', 16), 'Sync now'),
       h('button.btn.btn-ghost', { onclick: () => modal({ title: 'Sign out?', body: 'Your progress stays saved in your account. This browser’s copy is cleared, so the next person starts fresh.', actions: [{ label: 'Sign out', onClick: () => { signOutAndClear(); location.hash = '#/login'; } }, { label: 'Cancel', autofocus: true }] }) }, icon('back', 16), 'Sign out')));
 }
 
@@ -58,6 +58,6 @@ export function renderSettings(_, { refresh }) {
           h('h3', 'Reset'),
           s.isSample ? h('p.small', h('strong', 'You are currently viewing sample progress. '), 'Start fresh to begin your own journey from Level 1.') : null,
           h('div.hero-actions',
-            h('button.btn.btn-danger', { onclick: () => modal({ title: 'Start fresh?', body: 'This permanently deletes all saved progress in this browser — lessons, test attempts, XP, badges and mentor chat — and starts you at Level 1. Export first if you want a backup. This cannot be undone.', actions: [{ label: 'Delete progress and start fresh', kind: 'danger', onClick: () => { store.resetProgress('fresh'); toast('Fresh start — welcome to Spark Plains!', { iconName: 'spark' }); location.hash = '#/dashboard'; } }, { label: 'Cancel', autofocus: true }] }) }, icon('reset', 16), 'Start fresh'),
+            h('button.btn.btn-danger', { onclick: () => modal({ title: 'Start fresh?', body: 'This permanently deletes all saved progress — lessons, test attempts, XP, badges and mentor chat — and starts you at Level 1. If you are signed in, your account is reset on every device too. Export first if you want a backup. This cannot be undone.', actions: [{ label: 'Delete progress and start fresh', kind: 'danger', onClick: () => { store.resetProgress('fresh', { restart: true }); toast('Fresh start — welcome to Spark Plains!', { iconName: 'spark' }); location.hash = '#/dashboard'; } }, { label: 'Cancel', autofocus: true }] }) }, icon('reset', 16), 'Start fresh'),
             h('button.btn.btn-ghost', { onclick: () => modal({ title: 'Load sample progress?', body: 'This replaces your current progress with the sample learner data. Your current progress will be lost unless you export it first.', actions: [{ label: 'Load sample data', onClick: () => { store.resetProgress('sample'); toast('Sample progress loaded'); location.hash = '#/dashboard'; } }, { label: 'Cancel', autofocus: true }] }) }, 'Load sample data'))))));
 }

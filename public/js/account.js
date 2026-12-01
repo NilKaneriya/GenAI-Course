@@ -3,6 +3,7 @@
 // /api/progress a moment after each change, and pulled on sign-in / app start.
 const SESSION_KEY = 'genai-quest-session';
 const GUEST_KEY = 'genai-quest-guest';
+const SYNC_KEY = 'genai-quest-sync';   // { email, base }: server version this browser last synced with
 
 let status = null;           // { enabled } from /api/auth/status, or { enabled:false } when unreachable
 let syncState = 'idle';      // idle | saving | saved | offline | error
@@ -13,7 +14,14 @@ const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch 
 const write = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
 const emit = () => listeners.forEach((fn) => fn(getAccount()));
 
-export const onAccountChange = (fn) => (listeners.add(fn), () => listeners.delete(fn));
+/**
+ * Sync bookmark for the signed-in account: `base` = server version (updatedAt) this browser last synced
+ * with, `local` = this browser's savedAt at that moment (so unsent changes survive a reload).
+ */
+export const syncMeta = () => { const m = read(SYNC_KEY); return m && m.email === session()?.user?.email ? m : { base: null, local: null }; };
+export const setSyncMeta = (base, local) => write(SYNC_KEY, { email: session()?.user?.email || null, base: base || null, local: local || null });
+
+export const onAccountChange =(fn) => (listeners.add(fn), () => listeners.delete(fn));
 export const session = () => read(SESSION_KEY);
 export const isGuestChosen = () => Boolean(read(GUEST_KEY));
 export const chooseGuest = () => write(GUEST_KEY, true);
@@ -29,7 +37,7 @@ async function api(path, { method = 'GET', body, auth = true } = {}) {
   if (auth && tok) headers.Authorization = `Bearer ${tok}`;
   const res = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) { const e = new Error(data.error || `Request failed (${res.status})`); e.status = res.status; throw e; }
+  if (!res.ok) { const e = new Error(data.error || `Request failed (${res.status})`); e.status = res.status; e.data = data; throw e; }
   return data;
 }
 
@@ -56,6 +64,7 @@ export async function signIn({ email, password }) {
 export function signOut() {
   clearTimeout(pushTimer);
   write(SESSION_KEY, null);
+  write(SYNC_KEY, null);
   syncState = 'idle';
   emit();
 }
@@ -65,25 +74,27 @@ export async function pullProgress() {
   try { return await api('/api/progress'); } catch (e) { if (e.status === 401) signOut(); throw e; }
 }
 
-function setSync(s) { syncState = s; emit(); }
+export function setSync(s) { syncState = s; emit(); }
 
-/** Push now (returns a promise). */
-export async function pushProgress(state) {
-  if (!session()?.token) return;
-  setSync('saving');
+/**
+ * Upload progress. `base` is the server version (updatedAt) this copy was built on; if another device
+ * saved in the meantime the server answers 409 with its copy ({ state, updatedAt } in `e.data`).
+ * Resolves to { updatedAt } on success.
+ */
+export async function putProgress(state, base) {
   try {
-    await api('/api/progress', { method: 'PUT', body: { state } });
-    setSync('saved');
+    return await api('/api/progress', { method: 'PUT', body: { state, base: base || null } });
   } catch (e) {
     if (e.status === 401) signOut();
-    setSync(navigator.onLine === false ? 'offline' : 'error');
+    throw e;
   }
 }
-/** Debounced push used on every local save. */
-export function schedulePush(getState) {
+
+/** Debounced call used on every local save (the actual upload logic lives in sync.js). */
+export function schedule(fn, delay = 1200) {
   if (!session()?.token) return;
   clearTimeout(pushTimer);
-  syncState = 'saving'; emit();
-  pushTimer = setTimeout(() => pushProgress(getState()), 1200);
+  setSync('saving');
+  pushTimer = setTimeout(fn, delay);
 }
-window.addEventListener('online', () => { if (syncState === 'offline' || syncState === 'error') emit(); });
+export const cancelScheduled = () => clearTimeout(pushTimer);
