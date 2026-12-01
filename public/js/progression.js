@@ -36,9 +36,13 @@ export function lessonStars(s, mid) {
   return { stars: parts.filter((p) => p.got).length, parts };
 }
 
+// Lessons added to a level after the learner passed its test. The test only opens once every lesson
+// that existed at the time is complete, so a pass already proves the lesson requirement; new lessons
+// stay available to study but never re-lock levels the learner has earned.
+export const newLessonsSincePass = (s, level) => (testPassed(s, level.id) ? level.missions.length - missionsDone(s, level) : 0);
+
 export function isLevelComplete(s, level) {
-  if (missionsDone(s, level) < level.missions.length) return false;
-  if (!testPassed(s, level.id)) return false;
+  if (!testPassed(s, level.id)) return false; // implies every lesson that existed at the time was complete
   if (bossRequired(s, level) && !bossWon(s, level.id)) return false;
   return true;
 }
@@ -64,6 +68,7 @@ export function isMissionAvailable(s, mid) {
 export function levelStatus(s, level) {
   if (!isLevelUnlocked(s, level)) return 'locked';
   if (isLevelComplete(s, level)) return 'completed';
+  if (testPassed(s, level.id)) return 'boss-ready'; // only the boss is left (even if lessons were added since)
   const done = missionsDone(s, level);
   if (done < level.missions.length) return done === 0 && !s.missions[level.missions[0].id]?.visits ? 'available' : 'in-progress';
   if (!testPassed(s, level.id)) return testAttempts(s, level.id).length ? 'test-failed' : 'test-ready';
@@ -93,12 +98,15 @@ export function requirements(s, level) {
   const total = level.missions.length;
   const attempts = testAttempts(s, level.id);
   const passed = testPassed(s, level.id);
+  const added = newLessonsSincePass(s, level);
   const reqs = [];
   reqs.push({
     key: 'lessons',
     label: `Complete all ${total} lessons`,
-    detail: `${done} of ${total} lessons complete`,
-    status: !unlocked ? 'locked' : done === total ? 'done' : 'todo',
+    detail: added
+      ? `${done} of ${total} lessons complete — ${added} new lesson${added > 1 ? 's' : ''} added after you passed the test. Worth doing, but not needed to keep your unlocks.`
+      : `${done} of ${total} lessons complete`,
+    status: !unlocked ? 'locked' : done === total || passed ? 'done' : 'todo',
   });
   const best = bestScore(s, level.id);
   reqs.push({
