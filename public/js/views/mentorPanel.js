@@ -1,9 +1,9 @@
 // Slide-over mentor chat available from every page.
 import { h, icon, md } from '../ui.js';
 import { getState, addMentorMessage, clearMentor } from '../store.js';
-import { askMentor, detectBackend, suggestionsFor } from '../mentor.js';
+import { askMentor, detectBackend, suggestionsFor, greetingFor, contextLine } from '../mentor.js';
 
-let panel, list, input, sendBtn, modeBadge, chips, getCtx = () => ({});
+let panel, list, input, sendBtn, modeBadge, chips, ctxStrip, getCtx = () => ({});
 let busy = false, isOpen = false, lastFocus = null;
 
 export function initMentor({ getContext }) {
@@ -21,6 +21,7 @@ export function initMentor({ getContext }) {
       h('div', h('h2', 'Mentor'), h('p.small', modeBadge, h('span.muted', ' Uses your saved progress'))),
       h('button.icon-btn', { onclick: () => { clearMentor(); renderLog(); }, title: 'Clear conversation', 'aria-label': 'Clear conversation' }, icon('reset', 18)),
       h('button.icon-btn', { onclick: closeMentor, title: 'Close', 'aria-label': 'Close mentor' }, icon('x', 20))),
+    ctxStrip = h('p.mentor-context.small', { 'aria-live': 'polite' }),
     list,
     chips = h('div.suggestions', { 'aria-label': 'Suggested questions' }),
     form,
@@ -47,13 +48,14 @@ function bubble(m) {
       m.role === 'assistant' && m.simulated ? h('span.msg-tag', 'Simulated reply') : m.role === 'assistant' && m.simulated === false ? h('span.msg-tag.live', 'AI-generated') : null));
 }
 
-function renderChips() {
-  chips.replaceChildren(...suggestionsFor(getCtx()).map((t) => h('button.chip', { type: 'button', onclick: () => send(t) }, t)));
+function renderChips(ctx = getCtx()) {
+  chips.replaceChildren(...suggestionsFor(getState(), ctx).map((t) => h('button.chip', { type: 'button', onclick: () => send(t) }, t)));
+  ctxStrip.replaceChildren(icon('eye', 14), h('span', ' I can see: '), h('strong', contextLine(getState(), ctx)));
 }
 
 function renderLog() {
   const msgs = getState().mentor.messages;
-  const greeting = { role: 'assistant', simulated: true, text: `Hi ${getState().profile.name}! I’m your learning mentor. I can explain GenAI concepts, give hints without spoiling answers, review your test results, and suggest what to study next based on your saved progress.\n\nTry one of the suggestions below, or ask me anything.` };
+  const greeting = { role: 'assistant', simulated: true, text: greetingFor(getState(), getCtx()) };
   list.replaceChildren(...(msgs.length ? msgs : [greeting]).map(bubble));
   list.scrollTop = list.scrollHeight;
 }
@@ -76,6 +78,7 @@ async function send(text) {
   }
   busy = false; sendBtn.disabled = false;
   renderLog();
+  renderChips();
   input.focus();
 }
 

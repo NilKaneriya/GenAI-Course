@@ -15,7 +15,8 @@ export function labStage(m) {
   const isPy = lab.lang === 'python';
   const saved = () => getState().labs?.[m.id] || { step: 0 };
   const total = lab.steps.length;
-  const fails = {};               // failed checks per step (this visit) → unlocks "show solution"
+  const fails = { ...(saved().misses || {}) }; // failed checks per step → unlocks "show solution"; saved so the mentor can see where the learner struggled
+  const miss = (i) => { miss(i); labSave(m.id, { misses: { ...fails } }, { silent: true }); };
   const hintsShown = new Set();
   let running = false;
 
@@ -54,7 +55,7 @@ export function labStage(m) {
         setTimeout(() => advance(i), 900);
       } else {
         e.currentTarget.classList.add('bad');
-        fails[i] = (fails[i] || 0) + 1;
+        miss(i);
         fb.replaceChildren(h('p.bad', icon('x', 14), ' Not quite — think it through (or run the code) and try another option.'));
       }
     } }, opt))), fb);
@@ -83,7 +84,7 @@ export function labStage(m) {
       banner.replaceChildren(h('div.lab-done', h('span.lab-done-ic', icon('trophy', 22)), h('div', h('strong', 'Lab complete!'), h('p', lab.takeaway))));
     } else banner.replaceChildren();
     const canSolve = isDone() || (fails[cur] || 0) >= 2;
-    solBox.replaceChildren(canSolve ? h('details.lab-solution', h('summary', icon('eye', 16), isDone() ? 'Compare with the reference solution' : 'Stuck? Show the reference solution'),
+    solBox.replaceChildren(canSolve ? h('details.lab-solution', { ontoggle: (e) => { if (e.currentTarget.open && !isDone() && !saved().solutionShown) labSave(m.id, { solutionShown: true }, { silent: true }); } }, h('summary', icon('eye', 16), isDone() ? 'Compare with the reference solution' : 'Stuck? Show the reference solution'),
       h('pre.code-block', { 'data-lang': lab.lang }, h('code', { html: highlight(lab.solution, lab.lang) })),
       h('button.btn.btn-small.btn-ghost', { type: 'button', onclick: () => { editor.setValue(lab.solution); toast('Solution loaded into the editor — press Run'); } }, icon('copy', 16), 'Load it into the editor')) : null);
   }
@@ -128,9 +129,9 @@ export function labStage(m) {
       }
       if (c.type !== 'choice') {
         if (pass) { kids.unshift(h('div.fb.fb-ok.lab-pass', h('p.fb-head.ok', icon('check', 16), `Step ${cur + 1} complete!`))); advance(cur); }
-        else { fails[cur] = (fails[cur] || 0) + 1; kids.unshift(h('div.fb.fb-bad.lab-nopass', h('p.small', icon('target', 14), ` Step ${cur + 1} not done yet. ${why}`, fails[cur] >= 2 ? ' Try the hint, or open the reference solution below.' : ''))); paint(); }
+        else { miss(cur); kids.unshift(h('div.fb.fb-bad.lab-nopass', h('p.small', icon('target', 14), ` Step ${cur + 1} not done yet. ${why}`, fails[cur] >= 2 ? ' Try the hint, or open the reference solution below.' : ''))); paint(); }
       }
-    } else if (st && res.error) { fails[cur] = (fails[cur] || 0) + 1; paint(); }
+    } else if (st && res.error) { miss(cur); paint(); }
     out.replaceChildren(...kids);
   }
 

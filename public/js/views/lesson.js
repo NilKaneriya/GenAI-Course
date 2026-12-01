@@ -84,7 +84,7 @@ export function renderLesson([mid, jumpTo]) {
     return questionCard(q, {
       mode: 'practice', number: i + 1, total: m.check.length, seed: 11 + i,
       prior: rec?.correct > 0 && rec.last ? { correct: true, response: q.type === 'mc' ? q.answer : q.sample } : null,
-      onAnswer: (res) => { answerPractice(q.id, res.correct); renderComplete(); },
+      onAnswer: (res, response) => { answerPractice(q.id, res.correct, response); renderComplete(); },
     });
   });
   renderComplete();
@@ -97,7 +97,7 @@ export function renderLesson([mid, jumpTo]) {
     return questionCard(q, {
       mode: 'practice', bonus: true, number: i + 1, total: m.drill.length, seed: 41 + i,
       prior: rec?.correct > 0 && rec.last ? { correct: true, response: priorResponse(q) } : null,
-      onAnswer: (res) => answerPractice(q.id, res.correct),
+      onAnswer: (res, response) => answerPractice(q.id, res.correct, response),
     });
   });
 

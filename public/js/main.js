@@ -9,6 +9,7 @@ import { xpBurst, countUp, celebrateBig } from './components/celebrate.js';
 import { BADGES } from './data/rewards.js';
 import { renderLogin } from './views/login.js';
 import { openMentor, initMentor } from './views/mentorPanel.js';
+import { startFocusTracking, readFocus } from './focus.js';
 import { renderDashboard } from './views/dashboard.js';
 import { renderMap } from './views/map.js';
 import { renderLevel } from './views/level.js';
@@ -173,7 +174,12 @@ function celebrate(events) {
 async function boot() {
   store.init();
   buildShell();
-  initMentor({ getContext: () => ({ route: current?.hash, challengeId: (current?.hash.match(/^#\/playground\/(c-[\w-]+)/) || [])[1] || null, missionId: (current?.hash.match(/^#\/lesson\/(l\d+m\d+)/) || [])[1] || null }) });
+  startFocusTracking();
+  initMentor({ getContext: () => {
+    const route = current?.hash || location.hash;
+    const missionId = (route.match(/^#\/lesson\/(l\d+m\d+)/) || [])[1] || null;
+    return { route, challengeId: (route.match(/^#\/playground\/(c-[\w-]+)/) || [])[1] || null, missionId, focus: readFocus({ missionId, route }) };
+  } });
   store.onEvent(celebrate);
   store.subscribe(() => updateTopbar());
   acc.onAccountChange(renderAccount);

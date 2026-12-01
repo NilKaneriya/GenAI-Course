@@ -21,7 +21,7 @@ Plain ES modules, no bundler. `server.js` is a static file server for `public/` 
 
 ### Mentor chatbot (two paths)
 
-`mentor.js` has a rule-based simulated mentor (default) and a client for `POST /api/mentor`. `server.js` enables the proxy only when `AI_PROVIDER` is set (`anthropic` or `openai-compatible`; config via `.env`, see `.env.example`), builds the system prompt from the learner's progress JSON, and falls back to the simulated mentor on failure. New providers go in `callProvider()`; the client contract is `{ message, history, progress, page }` → `{ reply }`. Mentor links must use the form `[label](#/route)`.
+`mentor.js` has a rule-based simulated mentor (default) and a client for `POST /api/mentor`. Both use `insights.js` (derived learner model: per-lesson mastery from `practice[qid].triesToCorrect`/`wrongPicks`/`reviews`, test misses across attempts, `labs[mid].misses`/`solutionShown`, challenges; 3+ tries counts as not known) and `focus.js` (what is on screen: stage, last-touched question, diagram part, flashcard, story part, lab), passed as `ctx.focus` by `main.js`. Graded test/boss questions that are still open are never explained (`DO_NOT_REVEAL` for the live backend). `server.js` enables the proxy only when `AI_PROVIDER` is set (`anthropic` or `openai-compatible`; config via `.env`, see `.env.example`), builds the system prompt from the learner's progress JSON, and falls back to the simulated mentor on failure. New providers go in `callProvider()`; the client contract is `{ message, history, progress, page }` → `{ reply }`. Mentor links must use the form `[label](#/route)`.
 
 ### Accounts and cloud progress
 

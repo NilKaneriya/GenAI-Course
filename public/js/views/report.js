@@ -1,4 +1,5 @@
-import { h, icon, statusPill, fmtDate, fmtDateTime } from '../ui.js';
+import { h, icon, statusPill, fmtDate, fmtDateTime, progressBar } from '../ui.js';
+import { learnerProfile } from '../insights.js';
 import * as P from '../progression.js';
 import { getState } from '../store.js';
 import { LEVELS, getLevel, getMission, allChallenges } from '../data/curriculum.js';
@@ -32,6 +33,18 @@ export function renderReport() {
       h('p', next.type === 'mission' ? `Lesson ${next.mission.index + 1} of Level ${next.level.num} · about ${next.mission.minutes} minutes.` : next.type === 'test' ? `All lessons in ${next.level.region} are done. ${P.testAttempts(s, next.level.id).length ? 'Review the topics you missed, then retry.' : 'Take the required test to progress.'}` : next.type === 'boss' ? 'Beat the boss to unlock the next region.' : 'You have completed the whole journey.'),
       weak[0] && next.type !== 'test' ? h('p.small.muted', 'Also worth 10 minutes: review ', h('a', { href: `#/lesson/${weak[0].mission.id}` }, weak[0].mission.title), ', your most-missed topic.') : null,
       h('div.hero-actions', h('a.btn.btn-primary', { href: next.href }, 'Go', icon('arrow', 18)), h('button.btn.btn-ghost', { onclick: () => openMentor('Explain my progress charts') }, icon('chat', 18), 'Ask the mentor about this report'))));
+
+  // Focus areas: what a teacher would flag — lessons where questions took many tries, test misses, lab struggles.
+  const prof = learnerProfile(s);
+  const focus = prof.weak.length ? h('section.card.focus-card',
+    h('div.card-head', h('h2', icon('target', 20), 'Focus areas'), h('span.tag', `${prof.firstTry ?? '—'}% right first try`)),
+    h('p.small.muted', 'Lessons where you needed 3+ tries, missed test questions or struggled in a lab. Answer them right in a mentor quiz to raise the score; a passed retest clears test misses.'),
+    h('ol.focus-list', prof.weak.slice(0, 5).map((x) => h('li.focus-item',
+      h('div.focus-top', h('a', { href: `#/lesson/${x.mission.id}` }, x.mission.title), h('span.small.muted', `Level ${x.level.num}`), h(`strong.focus-pct${x.mastery < 50 ? '.low' : ''}`, `${x.mastery}%`)),
+      progressBar(x.mastery, { label: `${x.mission.title} mastery`, cls: 'thin' }),
+      x.evidence.length ? h('ul.focus-evidence.small', x.evidence.slice(0, 2).map((e) => h('li', e))) : null,
+      h('div.focus-actions', h('a.btn.btn-small.btn-ghost', { href: `#/lesson/${x.mission.id}/learn` }, icon('book', 14), 'Review the lesson'), h('button.btn.btn-small.btn-ghost', { type: 'button', onclick: () => openMentor(`Quiz me on ${x.mission.title}`) }, icon('chat', 14), 'Mentor quiz'))))),
+    h('button.btn.btn-ghost', { type: 'button', onclick: () => openMentor('Where am I weakest?') }, icon('chat', 18), 'Ask the mentor for a full review')) : null;
 
   const levelRows = LEVELS.map((l) => ({ label: `${l.num}. ${l.region}`, value: P.levelProgressPct(s, l), status: P.levelStatus(s, l) === 'locked' ? 'locked' : P.levelStatus(s, l) === 'completed' ? 'completed' : P.levelStatus(s, l) === 'test-failed' ? 'failed' : 'active' }));
 
@@ -97,7 +110,7 @@ export function renderReport() {
   return h('section.page.report', { 'data-title': 'Progress report' },
     h('header.page-head', h('p.kicker', 'Progress report'), h('h1', `${s.profile.name}’s learning report`), h('p.lead', `Generated ${fmtDateTime(new Date().toISOString())} from your saved activity.${s.isSample ? ' Currently showing sample data.' : ''}`)),
     firstUse ? h('div.banner', icon('info', 18), h('p', h('strong', 'Your report is empty for now. '), 'Complete your first lesson and the charts below will start filling in. ', h('a', { href: next.href }, 'Start the first mission'), '.')) : null,
-    kpis, recommend, charts, skillsCard, levelTable, history, projectCard, lessons, badgeCard, exportCard);
+    kpis, recommend, focus, charts, skillsCard, levelTable, history, projectCard, lessons, badgeCard, exportCard);
 }
 
 const kpi = (label, value, sub) => h('div.kpi', h('span.kpi-label', label), h('strong.kpi-value', value), h('span.kpi-sub', sub));

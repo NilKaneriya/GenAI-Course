@@ -40,6 +40,7 @@ for (const level of LEVELS) {
     m.index = i;
     missionIndex.set(m.id, m);
     (m.check || []).forEach((q) => questionIndex.set(q.id, { ...q, source: 'practice', levelId: level.id, missionId: m.id }));
+    (m.drill || []).forEach((q) => questionIndex.set(q.id, { ...q, source: 'drill', levelId: level.id, missionId: m.id }));
   });
   (level.challenges || []).forEach((c) => challengeIndex.set(c.id, { ...c, levelId: level.id }));
   level.test.questions.forEach((q) => questionIndex.set(q.id, { ...q, source: 'test', levelId: level.id }));

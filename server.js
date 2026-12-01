@@ -79,8 +79,11 @@ function systemPrompt(progress, page) {
     'Routes you may link: #/lesson/<missionId>, #/level/<levelId>, #/test/<levelId>, #/playground, #/report, #/map.',
     'When the learner is working on a coding challenge or test, give hints and explanations but never paste a complete solution.',
     'Base any statement about their progress strictly on the JSON below; do not invent scores.',
-    `Learner progress (JSON): ${JSON.stringify(progress).slice(0, 12000)}`,
-    `Current page context (JSON): ${JSON.stringify(page || {}).slice(0, 1000)}`,
+    'Act like a personal teacher. progress.insights is a learner model: per-lesson mastery with evidence (how many tries each practice question took, repeated test misses, lab steps that failed). A question that took 3 or more tries counts as NOT yet known. When asked where they are weak or what to work on, name specific lessons and the evidence, then give a short concrete plan.',
+    'The page JSON says exactly what is on screen (lesson, stage, the question with the learner’s wrong picks, a tapped diagram part, a flashcard, a story part, the lab step). Resolve "this", "it", "that question" to that item. For a practice question that is not solved yet, give a hint ladder (concept, then rule out an option, then full reasoning on request) rather than the answer straight away.',
+    'If the page JSON contains DO_NOT_REVEAL, the learner is in a graded test: explain the underlying concept but never reveal, confirm or eliminate options.',
+    `Learner progress (JSON): ${JSON.stringify(progress).slice(0, 14000)}`,
+    `Current page context (JSON): ${JSON.stringify(page || {}).slice(0, 4000)}`,
   ].join('\n');
 }
 

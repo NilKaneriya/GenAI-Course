@@ -60,7 +60,7 @@ passwords lock that email for 15 minutes.
 | Python snippets and labs | **Really executed** with Pyodide (see above). If Python cannot load (offline, blocked CDN), labs say so and free-play snippets fall back to outputs recorded from real Python. The few *predict-the-output* challenges stay reasoning exercises. |
 | Diagrams | Every lesson has an interactive diagram (flow, cycle, layers, compare, tree or nested) with tap-to-explain and a Play walkthrough, drawn from data in the level files. |
 | Interactive visuals | Teaching models with small hand-picked numbers. They're labelled as such. |
-| Mentor chatbot | **Simulated by default.** A rule-based mentor answers from the course content and your saved progress, and every reply is tagged "Simulated reply". It becomes **live AI** when you configure a provider (below). |
+| Mentor chatbot | **Simulated by default.** A rule-based mentor answers from the course content and your saved progress, and every reply is tagged "Simulated reply". It knows what is on screen (lesson stage, the question you touched, a tapped diagram box, the flashcard, the lab step), so "what does this mean?" works. It also tracks how many tries each question took, repeated test misses and lab struggles, so it can say where you are weak and quiz you on it. It becomes **live AI** when you configure a provider (below). |
 | Example API calls in lessons | Provider-neutral pseudo-code (`client.generate(...)`). Nothing calls a real API. |
 
 ## Connecting a real AI mentor (optional)
@@ -100,6 +100,8 @@ public/js/
   progression.js             Pure rules: unlocking, status, XP and ranks, skills, streaks, badges
   seed.js                    Sample learner data (generated with the same rules)
   mentor.js                  Progress context, simulated mentor, real-backend client
+  insights.js                Learner model: per-lesson mastery from tries, test misses, labs, reviews
+  focus.js                   What is on screen right now (for "what does this mean?")
   ui.js                      DOM helper, markdown-lite, syntax highlighter, icons, toasts, modal
   components/                question (grading), charts, visuals (15 interactive explainers), learnKit (lesson stages),
                              editor, runner (sandboxed JS worker)
@@ -128,5 +130,5 @@ the content as editable data files. The UI is built from small reusable componen
 - Single learner, single browser. Progress lives in `localStorage`. Use the report's JSON export and the Settings import to move it between browsers.
 - Short answers are graded by checking that the key concepts appear. That's fair for concise answers but less nuanced than a human or LLM grader.
 - Python needs a one-time ~10 MB download (Pyodide from jsDelivr) and an internet connection the first time; long-running Python is stopped after 5 seconds and the interpreter restarts.
-- The simulated mentor understands a set of common intents plus every glossary term in the course. Open-ended conversation needs the live AI backend.
+- The simulated mentor understands common intents (with typos and some Hinglish), every glossary term, and searches the lesson text for anything else. Open-ended conversation needs the live AI backend.
 - The Content Security Policy allows `unsafe-eval` because the playground compiles learner code inside a sandboxed worker. App code itself never uses eval.

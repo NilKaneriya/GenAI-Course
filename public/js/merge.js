@@ -70,7 +70,9 @@ export function mergeStates(local, remote) {
 
   m.practice = byKey(local.practice, remote.practice, (x, y) => {
     const base = (x.attempts || 0) >= (y.attempts || 0) ? x : y;
-    return { ...base, correct: Math.max(x.correct || 0, y.correct || 0), last: Boolean(x.last || y.last) };
+    const tries = [x.triesToCorrect, y.triesToCorrect].filter(Boolean);
+    const reviews = [...(x.reviews || []), ...(y.reviews || [])].filter((r, i, a) => a.findIndex((o) => o.at === r.at) === i).sort((a, b) => (a.at < b.at ? -1 : 1)).slice(-6);
+    return { ...base, correct: Math.max(x.correct || 0, y.correct || 0), last: Boolean(x.last || y.last), ...(tries.length ? { triesToCorrect: Math.min(...tries) } : {}), ...(reviews.length ? { reviews } : {}) };
   });
 
   m.tests = byKey(local.tests, remote.tests, (x, y) => unionBy(x, y, (a) => a.id || a.date));
@@ -104,7 +106,9 @@ export function mergeStates(local, remote) {
   m.arcade = byKey(local.arcade, remote.arcade, minDate);
   m.labs = byKey(local.labs, remote.labs, (x, y) => {
     const ahead = (x.step || 0) >= (y.step || 0) ? x : y;
-    return { ...ahead, step: Math.max(x.step || 0, y.step || 0), doneAt: minDate(x.doneAt, y.doneAt) };
+    const misses = { ...(x.misses || {}) };
+    for (const [k, v] of Object.entries(y.misses || {})) misses[k] = Math.max(misses[k] || 0, v);
+    return { ...ahead, step: Math.max(x.step || 0, y.step || 0), doneAt: minDate(x.doneAt, y.doneAt), misses, solutionShown: Boolean(x.solutionShown || y.solutionShown) };
   });
   m.activity = byKey(local.activity, remote.activity, (x, y) => {
     const out = { ...x };

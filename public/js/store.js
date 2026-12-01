@@ -116,13 +116,30 @@ export function visitMission(mid) {
   });
 }
 
-export function answerPractice(qid, correct) {
+/**
+ * Practice/drill answer. Besides the counts it keeps what a teacher would notice: how many tries the
+ * first correct answer took (`triesToCorrect`) and the last few wrong responses (`wrongPicks`).
+ */
+export function answerPractice(qid, correct, response) {
   return commit((s) => {
+    const now = new Date().toISOString();
     const rec = s.practice[qid] || { attempts: 0, correct: 0 };
     rec.attempts += 1;
-    if (correct) rec.correct += 1;
-    if (rec.attempts === 1) rec.firstCorrect = correct;
+    if (correct) { rec.correct += 1; if (!rec.triesToCorrect) rec.triesToCorrect = rec.attempts; }
+    if (rec.attempts === 1) { rec.firstCorrect = correct; rec.firstAt = now; }
+    if (!correct && response != null) rec.wrongPicks = [...(rec.wrongPicks || []), Array.isArray(response) ? response.join(' > ').slice(0, 300) : String(response).slice(0, 300)].slice(-4);
     rec.last = correct;
+    rec.lastAt = now;
+    s.practice[qid] = rec;
+    bump(s, 'practice');
+  });
+}
+
+/** A mentor quiz review of a practice question. A right answer after earlier struggle raises that topic's mastery. */
+export function recordReview(qid, correct) {
+  commit((s) => {
+    const rec = s.practice[qid] || { attempts: 0, correct: 0 };
+    rec.reviews = [...(rec.reviews || []), { at: new Date().toISOString(), ok: Boolean(correct) }].slice(-6);
     s.practice[qid] = rec;
     bump(s, 'practice');
   });
