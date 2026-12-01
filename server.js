@@ -43,7 +43,8 @@ const SECURITY_HEADERS = {
   'Referrer-Policy': 'no-referrer',
   // 'unsafe-eval' is required only because the playground compiles learner JavaScript (new Function)
   // inside a blob: Web Worker, which inherits this policy. App code itself never evals.
-  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'",
+  // cdn.jsdelivr.net + 'wasm-unsafe-eval': the Python runtime (Pyodide, pinned version) loaded in a worker.
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://cdn.jsdelivr.net",
 };
 
 // ---- simple per-IP rate limit for the AI proxy ----

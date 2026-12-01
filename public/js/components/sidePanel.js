@@ -5,7 +5,7 @@ import * as P from '../progression.js';
 import { getState, subscribe } from '../store.js';
 import { XP } from '../data/rewards.js';
 
-const QUEST_ICON = { lessons: 'book', practice: 'target', runs: 'code', mentor: 'chat', reviews: 'rotate', visuals: 'eye', cards: 'layers' };
+const QUEST_ICON = { lessons: 'book', practice: 'target', runs: 'code', mentor: 'chat', reviews: 'rotate', visuals: 'eye', cards: 'layers', labs: 'code' };
 const STAR_INFO = { cards: ['layers', `+${XP.cards} XP`], perfect: ['target', `+${XP.practicePerfect} XP`], done: ['check', `+${XP.lesson} XP`] };
 const TIPS = [
   ['bulb', 'Say it out loud', 'Explaining a term in your own words before flipping a card doubles what you remember.'],

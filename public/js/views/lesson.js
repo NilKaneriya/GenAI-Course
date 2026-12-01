@@ -1,17 +1,20 @@
 import { h, icon, md, highlight, toast, statusPill } from '../ui.js';
 import * as P from '../progression.js';
-import { getState, answerPractice, completeMission } from '../store.js';
+import { getState, answerPractice, completeMission, subscribe } from '../store.js';
 import { getMission, getLevel, getChallenge, SKILLS } from '../data/curriculum.js';
 import { questionCard } from '../components/question.js';
 import { renderVisual } from '../components/visuals.js';
 import { keyIdeaCard, conceptMap, flashDeck, storySlides, mentorCoach, starRow } from '../components/learnKit.js';
+import { renderDiagram } from '../components/diagram.js';
+import { labStage } from '../components/lab.js';
 import { openMentor } from './mentorPanel.js';
 import { lessonSide } from '../components/sidePanel.js';
 import { lockedPage } from './level.js';
 
-// A lesson is played as four stages: see the big picture → flip the flashcards → read the story in
-// bite-size slides → quiz. Text is still there, but it comes after the visuals and is split into small parts.
-export function renderLesson([mid]) {
+// A lesson is played as stages: see the big picture (diagram + visual) → flip the flashcards → read the story
+// in bite-size slides → do the guided lab → quiz (+ optional "practice more"). Visuals and hands-on work come
+// first; text is still there, split into small parts. `#/lesson/<id>/<stage>` jumps straight to a stage.
+export function renderLesson([mid, jumpTo]) {
   const s = getState();
   const m = getMission(mid);
   if (!m) return h('section.page', h('h1', 'Lesson not found'));
@@ -36,12 +39,15 @@ export function renderLesson([mid]) {
     { id: 'see', label: 'Big picture', icon: 'eye' },
     { id: 'cards', label: 'Flashcards', icon: 'layers', hide: !(m.terms || []).length },
     { id: 'learn', label: 'Story', icon: 'book' },
+    { id: 'lab', label: 'Lab', icon: 'code', hide: !m.lab },
     { id: 'quiz', label: 'Quiz', icon: 'target' },
   ].filter((x) => !x.hide);
+  const stageNo = (id) => STAGES.findIndex((x) => x.id === id) + 1;
   const stageDone = (id) => {
     const st = getState();
     if (id === 'cards') return P.arcadeWon(st, mid, 'cards');
     if (id === 'quiz') return P.isMissionComplete(st, mid);
+    if (id === 'lab') return Boolean(m.lab) && (st.labs?.[mid]?.step || 0) >= m.lab.steps.length;
     return false;
   };
   const go = (id) => document.getElementById(`stage-${mid}-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -82,6 +88,18 @@ export function renderLesson([mid]) {
     });
   });
   renderComplete();
+  const off = subscribe(() => { if (!starsBox.isConnected) { off(); return; } refreshHud(); }); // lab/cards progress → stage pills
+
+  // ---- practice more (optional drill) ----
+  const priorResponse = (q) => (q.type === 'mc' ? q.answer : q.type === 'order' ? q.items : q.sample);
+  const drill = (m.drill || []).map((q, i) => {
+    const rec = s.practice[q.id];
+    return questionCard(q, {
+      mode: 'practice', bonus: true, number: i + 1, total: m.drill.length, seed: 41 + i,
+      prior: rec?.correct > 0 && rec.last ? { correct: true, response: priorResponse(q) } : null,
+      onAnswer: (res) => answerPractice(q.id, res.correct),
+    });
+  });
 
   const example = m.example ? h('details.example-drop',
     h('summary', icon('code', 18), h('span', m.example.title), h('span.tag', m.example.lang === 'text' ? 'Walkthrough' : 'Code')),
@@ -91,8 +109,10 @@ export function renderLesson([mid]) {
 
   const stage = (id, n, title, sub, ...kids) => h(`section.stage#stage-${mid}-${id}`, { 'aria-labelledby': `sh-${mid}-${id}` },
     h('header.stage-head', h('span.stage-badge', n), h('div', h('h2', { id: `sh-${mid}-${id}` }, title), sub ? h('p.small.muted', sub) : null)), ...kids);
-  const cardsStage = (m.terms || []).length ? stage('cards', 2, 'Flashcards', 'Recall beats re-reading. Master every card for a star.', flashDeck(m, { onMastered: refreshHud })) : null;
+  const cardsStage = (m.terms || []).length ? stage('cards', stageNo('cards'), 'Flashcards', 'Recall beats re-reading. Master every card for a star.', flashDeck(m, { onMastered: refreshHud })) : null;
 
+  // Deep link (e.g. from the Playground lab hub): jump after the router has finished its own scroll-to-top.
+  if (jumpTo && STAGES.some((x) => x.id === jumpTo)) setTimeout(() => document.getElementById(`stage-${mid}-${jumpTo}`)?.scrollIntoView({ block: 'start' }), 120);
   return h('article.page.lesson-page', { 'data-title': m.title },
     h('nav.crumbs', { 'aria-label': 'Breadcrumb' }, h('a', { href: '#/map' }, 'Map'), icon('arrow', 12), h('a', { href: `#/level/${level.id}` }, `Level ${level.num}: ${level.region}`), icon('arrow', 12), h('span', `Mission ${m.index + 1}`)),
     h('header.lesson-head',
@@ -103,15 +123,20 @@ export function renderLesson([mid]) {
     stageNav,
     h('div.lesson-grid',
       h('div.lesson-main',
-        stage('see', 1, 'Big picture', 'Look and play first — words later.', keyIdeaCard(m), m.visual ? renderVisual(m.visual, m.visualCaption) : null, conceptMap(m)),
+        stage('see', 1, 'Big picture', 'Look and play first — words later.', keyIdeaCard(m), renderDiagram(m.diagram), m.visual ? renderVisual(m.visual, m.visualCaption) : null, conceptMap(m)),
         cardsStage,
-        stage('learn', cardsStage ? 3 : 2, 'Story', 'Short parts, one idea each. Prefer docs? Tap “Read it all”.', storySlides(m, { onFinish: () => go('quiz') }), example,
+        stage('learn', stageNo('learn'), 'Story', 'Short parts, one idea each. Prefer docs? Tap “Read it all”.', storySlides(m, { onFinish: () => go(m.lab ? 'lab' : 'quiz') }), example),
+        m.lab ? stage('lab', stageNo('lab'), 'Lab', 'Hands-on: follow the steps, run real code, see the idea work.', labStage(m),
           challenge ? h('section.card.activity-card',
-            h('div.card-head', h('h3', icon('code', 20), 'Hands-on activity'), P.challengePassed(s, challenge.id) ? statusPill('completed', 'Passed') : h('span.tag', 'Optional · +75 XP')),
+            h('div.card-head', h('h3', icon('trophy', 20), 'Extra challenge'), P.challengePassed(s, challenge.id) ? statusPill('completed', 'Passed') : h('span.tag', 'Optional · +75 XP')),
             h('p', h('strong', challenge.title), ' — ', h('span', { html: md(challenge.prompt.split('\n')[0]).replace(/<\/?p>/g, '') })),
-            h('a.btn.btn-ghost', { href: `#/playground/${challenge.id}` }, challenge.kind === 'code' ? 'Open the coding challenge' : 'Open the predict-the-output challenge', icon('arrow', 18))) : null),
-        stage('quiz', cardsStage ? 4 : 3, 'Quiz', 'Instant feedback, unlimited retries. Right on the first try = a star.',
+            h('a.btn.btn-ghost', { href: `#/playground/${challenge.id}` }, challenge.kind === 'code' ? 'Open the coding challenge' : 'Open the predict-the-output challenge', icon('arrow', 18))) : null) : null,
+        stage('quiz', stageNo('quiz'), 'Quiz', 'Instant feedback, unlimited retries. Right on the first try = a star.',
           h('section.practice', checks),
-          completeArea)),
+          completeArea,
+          drill.length ? h('section.practice.practice-more', { 'aria-labelledby': `pm-${mid}` },
+            h('div.section-head', h('h3', { id: `pm-${mid}` }, icon('bolt', 18), 'Practice more'), h('span.tag.tag-practice', 'Optional · builds your skill score')),
+            h('p.small.muted', 'Extra questions in new formats. They never block the lesson — they sharpen it.'),
+            drill) : null)),
       h('aside.lesson-side', { 'aria-label': 'Lesson helpers' }, mentorCoach(m), lessonSide(m, level))));
 }

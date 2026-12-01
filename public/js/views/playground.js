@@ -5,15 +5,19 @@ import { LEVELS, getChallenge, getLevel, getMission } from '../data/curriculum.j
 import { SNIPPETS } from '../data/snippets.js';
 import { CONFIG } from '../data/config.js';
 import { createEditor } from '../components/editor.js';
-import { runJavaScript, explainError } from '../components/runner.js';
+import { runJavaScript, explainError, runCode, explainAnyError } from '../components/runner.js';
+import { labStatus } from '../components/lab.js';
 import { openMentor } from './mentorPanel.js';
 
 export function renderPlayground([id], { refresh }) {
   const s = getState();
   const challenge = id && id.startsWith('c-') ? getChallenge(id) : null;
-  const snippet = !challenge ? SNIPPETS.find((x) => x.id === id) || SNIPPETS[0] : null;
+  const snippet = !challenge && id ? SNIPPETS.find((x) => x.id === id) || null : null;
+  const hub = !challenge && !snippet;
 
-  const list = h('nav.pg-list', { 'aria-label': 'Challenges and examples' },
+  const list = h('nav.pg-list', { 'aria-label': 'Labs, challenges and examples' },
+    h('h2', 'Lesson labs'),
+    h('ul', h(`li${hub ? '.active' : ''}`, h('a', { href: '#/playground' }, icon('map', 16), h('span', 'All labs by lesson')))),
     h('h2', 'Coding challenges'),
     LEVELS.filter((l) => (l.challenges || []).length).map((l) => {
       const unlocked = P.isLevelUnlocked(s, l);
@@ -29,11 +33,11 @@ export function renderPlayground([id], { refresh }) {
 
   const main = challenge
     ? (P.isLevelUnlocked(s, getLevel(challenge.levelId)) ? (challenge.kind === 'predict' ? predictView(challenge, refresh) : codeChallengeView(challenge, refresh)) : h('div.locked-panel.small-lock', h('div', h('p.kicker', icon('lock', 14), 'Locked challenge'), h('h1', challenge.title), h('p.lead', P.unlockExplanation(s, getLevel(challenge.levelId))))))
-    : freePlayView(snippet);
+    : snippet ? freePlayView(snippet) : labHub(s);
 
-  return h('section.page.playground', { 'data-title': challenge ? challenge.title : 'Playground' },
-    h('header.page-head.compact', h('p.kicker', 'Coding playground'), h('h1', challenge ? challenge.title : 'Experiment with code'),
-      h('p.small.muted', h('strong', 'JavaScript runs for real '), 'in a sandboxed worker (no network, 2-second limit). ', h('strong', 'Python is simulated: '), 'the browser can’t run it, so you see recorded outputs and predict-the-output challenges.')),
+  return h('section.page.playground', { 'data-title': challenge ? challenge.title : snippet ? snippet.title : 'Playground' },
+    h('header.page-head.compact', h('p.kicker', 'Coding playground'), h('h1', challenge ? challenge.title : snippet ? 'Experiment with code' : 'Every lesson has a lab'),
+      h('p.small.muted', 'Code really runs here: ', h('strong', 'JavaScript'), ' in a sandboxed worker, and ', h('strong', 'Python'), ' with a browser version of CPython (downloaded once, about 10 MB). No network or files, so it is safe to experiment.')),
     h('div.pg-layout', list, h('div.pg-main', main)));
 }
 
@@ -151,29 +155,54 @@ function predictView(c, refresh) {
     form, fb, hintBox);
 }
 
+/** Hub: every lesson's lab, grouped by level, with progress and a link straight into the lesson's Lab stage. */
+function labHub(s) {
+  const all = LEVELS.flatMap((l) => l.missions.filter((m) => m.lab));
+  const done = all.filter((m) => labStatus(s, m.id, m.lab).done).length;
+  const nextLab = all.find((m) => P.isMissionAvailable(s, m.id) && !labStatus(s, m.id, m.lab).done);
+  return h('div.lab-hub',
+    h('div.lab-hub-intro',
+      h('div', h('p', 'Each lesson has its own guided lab, played ', h('strong', 'inside the lesson'), ' right after the story: numbered steps on the left, a real code editor on the right. Every Run checks your step and unlocks the next.'),
+        h('p.small.muted', `${done} of ${all.length} labs finished. Labs unlock with their lesson.`)),
+      nextLab ? h('a.btn.btn-primary', { href: `#/lesson/${nextLab.id}/lab` }, icon('play', 16), `Continue: ${nextLab.lab.title}`) : null),
+    LEVELS.map((l) => {
+      const unlocked = P.isLevelUnlocked(s, l);
+      return h(`section.lab-hub-level${unlocked ? '' : '.locked'}`,
+        h('h3', h('span.lab-hub-num', unlocked ? String(l.num) : icon('lock', 14)), l.region, h('small', l.title)),
+        h('ul.lab-hub-list', l.missions.filter((m) => m.lab).map((m) => {
+          const st = labStatus(s, m.id, m.lab);
+          const open = P.isMissionAvailable(s, m.id);
+          const inner = [
+            h('span.lang-tag', m.lab.lang === 'python' ? 'PY' : 'JS'),
+            h('span.lab-hub-text', h('strong', m.lab.title), h('span.small.muted', `Lesson: ${m.title}`)),
+            h('span.lab-hub-prog', st.done ? h('span.ok', icon('check', 14), ' Done') : open ? `${st.step}/${st.total} steps` : h('span.muted', icon('lock', 12), ' Locked')),
+          ];
+          return h(`li${st.done ? '.done' : ''}`, open ? h('a', { href: `#/lesson/${m.id}/lab` }, ...inner) : h('div.lab-hub-locked', ...inner));
+        })));
+    }));
+}
+
 function freePlayView(sn) {
   const out = outputPanel();
   const editor = createEditor({ value: sn.code, lang: sn.lang, label: `${sn.title} code` });
+  const isPy = sn.lang === 'python';
   const run = async () => {
-    if (sn.lang === 'python') {
-      const edited = editor.getValue().trim() !== sn.code.trim();
-      out.replaceChildren(
-        h('p.out-meta', h('span.sim-label', icon('info', 14), 'Simulated output'), h('span.muted', ' · recorded from running the original snippet in real Python')),
-        h('pre.console', sn.output),
-        edited ? h('div.fb.fb-bad', h('p.small', h('strong', 'Your edits were not executed. '), 'Python does not run in this browser prototype, so the output above is for the original snippet. To run your version, copy it into a local Python environment.')) : null);
-      playgroundRun();
-      return;
+    out.replaceChildren(h('p.muted', h('span.spinner'), isPy ? ' Running Python…' : ' Running…'));
+    const res = await runCode(sn.lang, editor.getValue(), [], { onStatus: (st) => { if (st === 'loading') out.replaceChildren(h('p.muted', h('span.spinner'), ' Downloading Python for your browser (one time, about 10 MB)…')); } });
+    if (isPy && res.unavailable) {
+      out.replaceChildren(h('div.fb.fb-bad', h('p.small', h('strong', 'Python could not load. '), res.error.message)),
+        h('p.out-meta', h('span.sim-label', icon('info', 14), 'Recorded output'), h('span.muted', ' · from running the original snippet in real Python')), h('pre.console', sn.output || ''));
+    } else {
+      renderRun(out, res, { showTests: false });
+      if (res.error && isPy) out.append(h('p.small', await explainAnyError('python', res.error)));
     }
-    out.replaceChildren(h('p.muted', h('span.spinner'), ' Running…'));
-    const res = await runJavaScript(editor.getValue(), []);
-    renderRun(out, res, { showTests: false });
     playgroundRun();
   };
   return h('div.challenge',
-    h('div.challenge-head', h(`span.lang-tag${sn.lang === 'python' ? '.sim' : ''}`, sn.lang === 'python' ? 'Python · simulated output' : 'JavaScript · runs for real'), h('strong', sn.title)),
+    h('div.challenge-head', h('span.lang-tag', isPy ? 'Python · runs for real' : 'JavaScript · runs for real'), h('strong', sn.title)),
     editor.el,
     h('div.pg-actions',
-      h('button.btn.btn-primary', { onclick: run }, icon('play', 16), sn.lang === 'python' ? 'Show simulated output' : 'Run'),
+      h('button.btn.btn-primary', { onclick: run }, icon('play', 16), 'Run'),
       h('button.btn.btn-ghost', { onclick: () => { editor.setValue(sn.code); out.replaceChildren(h('p.muted.small', 'Editor reset.')); } }, icon('reset', 16), 'Reset'),
       h('button.btn.btn-ghost', { onclick: () => copy(editor.getValue()) }, icon('copy', 16), 'Copy code')),
     out);

@@ -71,3 +71,17 @@ export function explainError(err) {
   if (/Maximum call stack/.test(msg)) return 'A function keeps calling itself without stopping. Add or fix the base case.';
   return msg;
 }
+
+/** Run code in either lab language. Resolves to { logs, error?, tests, ms }. */
+export async function runCode(lang, code, tests = [], opts = {}) {
+  if (lang === 'python') {
+    const { runPython } = await import('./pyRunner.js');
+    return runPython(code, tests, opts);
+  }
+  return runJavaScript(code, tests);
+}
+
+export async function explainAnyError(lang, err) {
+  if (lang === 'python') return (await import('./pyRunner.js')).explainPyError(err);
+  return explainError(err);
+}

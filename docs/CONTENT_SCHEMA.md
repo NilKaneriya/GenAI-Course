@@ -57,7 +57,10 @@ tools, evaluation, safety, deployment, career`
     code: '...',
     note: 'One or two sentences explaining what to notice.'
   },
-  check: [ /* Question */ ],      // 2–3 practice questions (not graded for unlocking)
+  check: [ /* Question */ ],      // 2–3 practice questions (must be answered to complete the lesson)
+  drill: [ /* Question */ ],      // 3 optional "practice more" questions (mc / short / order), ids `${missionId}-d${n}`
+  diagram: { /* Diagram */ },     // REQUIRED: the lesson's main diagram (see "Diagram")
+  lab: { /* Lab */ },             // REQUIRED: the guided hands-on lab played inside the lesson (see "Lab")
   challengeId: null | 'c-l1-1',   // optional link to a coding challenge in this level
 }
 ```
@@ -92,8 +95,9 @@ tools, evaluation, safety, deployment, career`
 ### How a lesson is presented
 
 Every mission is played as stages, built automatically from the data above (`components/learnKit.js`):
-**Big picture** (`keyIdea` + `visual` + a concept map of `terms`) → **Flashcards** (`terms`) →
-**Story** (`sections` as slides, with a "Read it all" docs mode, then `example`) → **Quiz** (`check`).
+**Big picture** (`keyIdea` + `diagram` + `visual` + a concept map of `terms`) → **Flashcards** (`terms`) →
+**Story** (`sections` as slides, with a "Read it all" docs mode, then `example`) → **Lab** (`lab`, a guided
+playground run inside the lesson) → **Quiz** (`check`, required) + **Practice more** (`drill`, optional).
 Keep `terms` to 2–6 short definitions: they become both the flashcards and the concept map. Lessons earn up
 to 3 stars (flashcards mastered, practice right first time, lesson complete); mini-games award XP once.
 
@@ -116,7 +120,15 @@ Used in `check` (practice), `test.questions` (required) and `boss.questions`.
   topic: 'l1m2' }
 ```
 
-Ids: practice `${missionId}-p${n}`, test `${levelId}t-q${n}`, boss `${levelId}b-q${n}`.
+```js
+// Order — put the steps in the right sequence (shown shuffled; learner moves items up/down)
+{ id: 'l7m4-d2', type: 'order', q: 'Put the RAG steps in order.',
+  items: ['Chunk the documents', 'Embed the chunks', 'Store vectors', 'Retrieve top-k', 'Generate the answer'], // CORRECT order, 3–6 items
+  explain: 'Why this order.', topic: 'l7m4' }
+```
+
+Ids: practice `${missionId}-p${n}`, drill `${missionId}-d${n}`, test `${levelId}t-q${n}`, boss `${levelId}b-q${n}`.
+Use `order` only in `drill` (tests and bosses stay mc/short).
 Questions should test understanding (apply, compare, predict, diagnose), not trivia.
 
 ## LevelTest
@@ -176,3 +188,70 @@ Python challenges cannot run in the browser, so they are **predict-the-output** 
   hints: ['…']
 }
 ```
+
+## Diagram
+
+Every mission has one `diagram`: the lesson's core idea drawn as an interactive diagram (tap any part to read
+its `detail`; flows and cycles also have a **Play** walkthrough). Pick the type that fits the idea:
+
+```js
+// flow — a left-to-right process (3–7 steps). `arrows` (optional) labels the links between steps (length steps-1).
+{ type: 'flow', title: 'From prompt to answer', caption: 'Press Play to walk through it, or tap a step.',
+  steps: [ { label: 'Prompt', sub: 'your words', detail: '1–2 sentences explaining this step.', tone: 'input' }, … ],
+  arrows: ['split into tokens', …] }
+
+// cycle — a loop (3–6 steps); the last step links back to the first. `arrows` length = steps.
+{ type: 'cycle', title, caption, steps: [ … ], arrows: [ … ] }
+
+// layers — a stack, top = closest to the user (3–6 layers)
+{ type: 'layers', title, caption, layers: [ { label, sub, detail, tone }, … ] }
+
+// compare — 2–3 columns side by side (3–5 short points each), optional one-line verdict
+{ type: 'compare', title, caption, columns: [ { title: 'Training', tone: 'process', points: ['…', '…'] }, … ], verdict: '…' }
+
+// tree — a hierarchy, max depth 3 and max 12 nodes
+{ type: 'tree', title, caption, root: { label, detail, children: [ { label, detail, tone, children: [ … ] } ] } }
+
+// nested — rings inside rings, outermost first (3–5), e.g. AI ⊃ ML ⊃ deep learning ⊃ GenAI
+{ type: 'nested', title, caption, rings: [ { label, sub, detail }, … ] }
+```
+
+`tone` (optional) colour-codes a part: `input`, `process`, `model`, `data`, `output`, `risk`, `human`.
+Labels ≤ 4 words, `sub` ≤ 5 words, `detail` 1–2 sentences. The diagram must teach something the text alone
+does not make obvious (a sequence, a structure, a contrast) — not just repeat the section headings.
+
+## Lab
+
+Every mission has one `lab`: a guided, hands-on exercise played inside the lesson. Code really runs:
+JavaScript in a sandboxed worker, Python with Pyodide (CPython 3.12 compiled to WebAssembly) in a worker.
+
+```js
+lab: {
+  title: 'Build a token budget checker',
+  lang: 'javascript' | 'python',
+  goal: 'One sentence: what you will build or discover.',
+  minutes: 8,
+  code: 'starter code — must run without errors and print something useful',
+  steps: [                          // 3–5 steps, unlocked one at a time
+    { do: 'Press **Run**. The output shows …', hint: 'A nudge, never the full answer.', check: { type: 'run' } },
+    { do: 'Change `maxOutput` to `2000` and run again. What does the verdict say now?', hint: '…',
+      check: { type: 'output', includes: 'too big' } },             // string or array of strings, all must appear (case-sensitive)
+    { do: 'Finish `fitsInWindow` so the checks pass.', hint: '…',
+      check: { type: 'tests', tests: [ { call: 'fitsInWindow(400, 100, 600)', expect: true } ] } },
+    { do: 'Predict before you run: …', hint: '…',
+      check: { type: 'choice', options: ['…', '…', '…'], answer: 1, explain: '…' } },
+  ],
+  solution: 'final code that satisfies EVERY run / output / tests check of every step',
+  takeaway: 'One sentence the learner should remember.',
+}
+```
+
+Rules (enforced by `npm run check`):
+- `output` checks look at what the latest run printed. Design steps so they build on each other and the final
+  `solution` satisfies all of them at once (e.g. step 2 adds a line, step 3 adds another — not "change it back").
+- `tests`: `call` is an expression in the lab's language evaluated after the code; `expect` is a JSON value
+  (Python dicts → objects, lists/tuples → arrays, True → true). Numbers compare with tolerance 1e-6.
+- The starter must run cleanly. The starter should NOT already pass the `tests` steps (there must be work to do).
+- Deterministic output only: no randomness without a fixed seed, no dates/times, no network, no files, no `input()`.
+- Python: standard library only (no numpy/pandas — they are a large download), Python 3.12 syntax.
+- Keep labs small: starter ≤ 40 lines, about 5–10 minutes, comments in the code guide the learner.

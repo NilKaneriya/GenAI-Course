@@ -23,7 +23,7 @@ const ROUTES = [
   { re: /^#\/(?:dashboard)?$/, view: renderDashboard, nav: 'dashboard', title: 'Dashboard' },
   { re: /^#\/map$/, view: renderMap, nav: 'map', title: 'Journey map' },
   { re: /^#\/level\/(l\d+)$/, view: renderLevel, nav: 'map', title: 'Level' },
-  { re: /^#\/lesson\/(l\d+m\d+)$/, view: renderLesson, nav: 'map', title: 'Lesson', enter: ([mid]) => P.isMissionAvailable(store.getState(), mid) && store.visitMission(mid) },
+  { re: /^#\/lesson\/(l\d+m\d+)(?:\/(see|cards|learn|lab|quiz))?$/, view: renderLesson, nav: 'map', title: 'Lesson', enter: ([mid]) => P.isMissionAvailable(store.getState(), mid) && store.visitMission(mid) },
   { re: /^#\/test\/(l\d+)$/, view: renderTest, nav: 'map', title: 'Level test' },
   { re: /^#\/boss\/(l\d+)$/, view: renderBoss, nav: 'map', title: 'Boss challenge' },
   { re: /^#\/playground(?:\/([\w-]+))?$/, view: renderPlayground, nav: 'playground', title: 'Playground' },
@@ -191,7 +191,7 @@ async function boot() {
   await startSync({
     onChange: () => {
       updateTopbar();
-      if (/^#\/(test|boss|playground)\//.test(location.hash)) toast('Progress from your other device was synced. It will show when you leave this page.', { iconName: 'rotate', timeout: 5000 });
+      if (/^#\/(test|boss|playground|lesson)\//.test(location.hash)) toast('Progress from your other device was synced. It will show when you leave this page.', { iconName: 'rotate', timeout: 5000 });
       else render({ scroll: false });
     },
   });

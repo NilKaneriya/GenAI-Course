@@ -113,6 +113,16 @@ export function simulate(s, raw, ctx = {}) {
 
   // Lesson-aware help: the learner is looking at a lesson.
   const lesson = ctx.missionId ? getMission(ctx.missionId) : null;
+  // Hints for the lesson's guided lab — the current step's hint plus a debugging routine, never the solution.
+  if (lesson?.lab && has(t, 'hint', 'stuck', 'lab', 'step', 'help me with this')) {
+    const lab = lesson.lab;
+    const stepNo = Number((t.match(/step (\d+)/) || [])[1]) || Math.min((s.labs?.[lesson.id]?.step || 0) + 1, lab.steps.length);
+    const st = lab.steps[stepNo - 1];
+    if (st) {
+      const how = { run: 'Just press **Run** and read every line it prints.', output: `Your output must contain ${[].concat(st.check.includes).map((x) => `“${x}”`).join(', ')} — print exactly that text (spelling and capitals matter).`, tests: 'After **Run**, compare *expected* and *got* for the first failing check: the difference tells you what to change.', choice: 'Work it out on paper first — or run the code and read the numbers — then pick an option.' }[st.check.type];
+      return `Hint for **step ${stepNo}** of the lab *${lab.title}* (I won’t paste the solution):\n\n- ${st.hint}\n- ${how}\n- Still stuck after two tries? A “Show the reference solution” button appears under the lab.\n\nRemember the point of this lab: ${lab.takeaway}`;
+    }
+  }
   if (lesson) {
     const r = lessonReply(s, lesson, t);
     if (r) return r;

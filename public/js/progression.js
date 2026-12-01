@@ -254,7 +254,7 @@ export function weakTopics(s, limit = 4) {
 export function streak(s) {
   const days = new Set(Object.keys(s.activity).filter((d) => {
     const a = s.activity[d];
-    return a.lessons || a.practice || a.runs || a.tests || a.reviews || a.visuals || a.mentor || a.cards || a.games;
+    return a.lessons || a.practice || a.runs || a.tests || a.reviews || a.visuals || a.mentor || a.cards || a.games || a.labs;
   }));
   // Current streak: consecutive active days ending today or yesterday; one missed day is forgiven (grace day).
   let count = 0, gapUsed = false, i = days.has(dayKey()) ? 0 : 1;
@@ -289,7 +289,7 @@ export function earnedBadgeIds(s) {
   const comeback = LEVELS.some((l) => { const at = testAttempts(s, l.id); const i = at.findIndex((a) => a.passed); return i > 0; });
   const perfect = LEVELS.some((l) => testAttempts(s, l.id).some((a) => a.score === 100));
   const arcade = Object.keys(s.arcade || {});
-  const ctx = { lessons: c.lessons, challenges, bosses, levels: c.levelsCleared, quests: s.questsCompleted || 0, mentor: s.mentor.asked || 0, cards: arcade.filter((k) => k.endsWith(':cards')).length, games: arcade.filter((k) => k.endsWith(':game')).length };
+  const ctx = { lessons: c.lessons, challenges, bosses, levels: c.levelsCleared, quests: s.questsCompleted || 0, mentor: s.mentor.asked || 0, cards: arcade.filter((k) => k.endsWith(':cards')).length, games: arcade.filter((k) => k.endsWith(':game')).length, labs: arcade.filter((k) => k.endsWith(':lab')).length };
   return BADGES.filter((b) => {
     if (b.rule.startsWith('level:')) return isLevelComplete(s, getLevel(b.rule.slice(6)));
     if (b.rule === 'comeback') return comeback;
@@ -307,8 +307,9 @@ export function badgeProgress(s) {
     lessons: c.lessons, challenges: allChallenges().filter((x) => challengePassed(s, x.id)).length, bosses: LEVELS.filter((l) => bossWon(s, l.id)).length,
     levels: c.levelsCleared, quests: s.questsCompleted || 0, mentor: s.mentor.asked || 0,
     cards: arcade.filter((k) => k.endsWith(':cards')).length, games: arcade.filter((k) => k.endsWith(':game')).length,
+    labs: arcade.filter((k) => k.endsWith(':lab')).length,
   };
-  const HINT = { lessons: 'lessons', challenges: 'coding challenges', bosses: 'bosses', levels: 'levels cleared', quests: 'daily quests', mentor: 'mentor questions', cards: 'flashcard decks', games: 'mini-games won' };
+  const HINT = { lessons: 'lessons', challenges: 'coding challenges', bosses: 'bosses', levels: 'levels cleared', quests: 'daily quests', mentor: 'mentor questions', cards: 'flashcard decks', games: 'mini-games won', labs: 'labs finished' };
   return BADGES.map((b) => {
     const earned = Boolean(s.badges[b.id]);
     let cur = 0, target = 1, hint = '';

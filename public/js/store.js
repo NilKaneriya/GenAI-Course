@@ -253,10 +253,18 @@ export function arcadeWin(key, kind, label) {
   if (state.arcade?.[id]) return false;
   commit((s, { award }) => {
     s.arcade = { ...(s.arcade || {}), [id]: new Date().toISOString() };
-    award(kind === 'cards' ? XP.cards : XP.game, label, 'game');
-    bump(s, kind === 'cards' ? 'cards' : 'games');
+    award(kind === 'cards' ? XP.cards : kind === 'lab' ? XP.lab : XP.game, label, 'game');
+    bump(s, kind === 'cards' ? 'cards' : kind === 'lab' ? 'labs' : 'games');
   });
   return true;
+}
+
+/** Lesson lab progress: { step, code, doneAt }. `step` only moves forward; completion goes through arcadeWin. */
+export function labSave(mid, patch, { silent = false } = {}) {
+  const prev = state.labs?.[mid] || { step: 0 };
+  const next = { ...prev, ...patch, step: Math.max(prev.step || 0, patch.step ?? 0) };
+  if (silent) { state.labs = { ...(state.labs || {}), [mid]: next }; persist(); return; }
+  commit((s) => { s.labs = { ...(s.labs || {}), [mid]: next }; });
 }
 
 let visualBumped = new Set();

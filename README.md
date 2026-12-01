@@ -56,7 +56,9 @@ passwords lock that email for 15 minutes.
 | XP, ranks, badges, daily quests, streak | **Live.** Derived from real activity. |
 | Progress report and charts | **Live.** Built from saved activity. Export as JSON or CSV. |
 | JavaScript coding challenges | **Really executed** in a sandboxed Web Worker (no DOM, no network, 2-second limit) and checked against tests. |
-| Python snippets | **Simulated.** Browsers can't run Python, so the playground shows outputs recorded from real Python and says so. Your edits aren't executed. Python challenges are *predict-the-output* exercises instead. |
+| Lesson labs (every lesson) | **Really executed.** Guided steps inside each lesson; every Run checks the current step (it ran / printed X / tests pass). JavaScript runs in a sandboxed worker; Python runs with Pyodide (CPython 3.12 compiled to WebAssembly) in a worker, downloaded once from the jsDelivr CDN (~10 MB) the first time you run Python. |
+| Python snippets and labs | **Really executed** with Pyodide (see above). If Python cannot load (offline, blocked CDN), labs say so and free-play snippets fall back to outputs recorded from real Python. The few *predict-the-output* challenges stay reasoning exercises. |
+| Diagrams | Every lesson has an interactive diagram (flow, cycle, layers, compare, tree or nested) with tap-to-explain and a Play walkthrough, drawn from data in the level files. |
 | Interactive visuals | Teaching models with small hand-picked numbers. They're labelled as such. |
 | Mentor chatbot | **Simulated by default.** A rule-based mentor answers from the course content and your saved progress, and every reply is tagged "Simulated reply". It becomes **live AI** when you configure a provider (below). |
 | Example API calls in lessons | Provider-neutral pseudo-code (`client.generate(...)`). Nothing calls a real API. |
@@ -125,6 +127,6 @@ the content as editable data files. The UI is built from small reusable componen
 
 - Single learner, single browser. Progress lives in `localStorage`. Use the report's JSON export and the Settings import to move it between browsers.
 - Short answers are graded by checking that the key concepts appear. That's fair for concise answers but less nuanced than a human or LLM grader.
-- Python is not executed in the browser (see above).
+- Python needs a one-time ~10 MB download (Pyodide from jsDelivr) and an internet connection the first time; long-running Python is stopped after 5 seconds and the interpreter restarts.
 - The simulated mentor understands a set of common intents plus every glossary term in the course. Open-ended conversation needs the live AI backend.
 - The Content Security Policy allows `unsafe-eval` because the playground compiles learner code inside a sandboxed worker. App code itself never uses eval.

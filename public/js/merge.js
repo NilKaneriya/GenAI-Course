@@ -102,6 +102,10 @@ export function mergeStates(local, remote) {
   m.xpLog = mergeXp(local.xpLog, remote.xpLog);
   m.badges = byKey(local.badges, remote.badges, minDate);
   m.arcade = byKey(local.arcade, remote.arcade, minDate);
+  m.labs = byKey(local.labs, remote.labs, (x, y) => {
+    const ahead = (x.step || 0) >= (y.step || 0) ? x : y;
+    return { ...ahead, step: Math.max(x.step || 0, y.step || 0), doneAt: minDate(x.doneAt, y.doneAt) };
+  });
   m.activity = byKey(local.activity, remote.activity, (x, y) => {
     const out = { ...x };
     for (const [k, v] of Object.entries(y)) out[k] = Math.max(out[k] || 0, v);
