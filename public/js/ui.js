@@ -1,5 +1,18 @@
 // Small DOM helpers, markdown-lite renderer, icons, toasts and celebrations.
 
+// Safety net: native DOM methods such as replaceChildren() turn null / undefined / false into the visible
+// text "null" / "undefined" / "false". Components pass optional children (`cond ? el : null`) everywhere,
+// so those values are dropped for every DOM insertion in the app, exactly like h() already does.
+for (const proto of [Element.prototype, DocumentFragment.prototype]) {
+  for (const name of ['replaceChildren', 'append', 'prepend', 'before', 'after', 'replaceWith']) {
+    const native = proto[name];
+    if (typeof native !== 'function' || native.__skipsEmpty) continue;
+    const safe = function (...nodes) { return native.apply(this, nodes.filter((n) => n != null && n !== false)); };
+    safe.__skipsEmpty = true;
+    proto[name] = safe;
+  }
+}
+
 /** h('div.card#id', { onclick, class, attrs... }, ...children) */
 export function h(tag, props, ...children) {
   if (props == null || typeof props !== 'object' || props instanceof Node || Array.isArray(props)) { children.unshift(props); props = {}; }
